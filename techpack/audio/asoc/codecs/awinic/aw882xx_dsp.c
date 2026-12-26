@@ -91,7 +91,12 @@ extern int aw_send_afe_cal_apr(uint32_t param_id,
 extern int aw_send_afe_rx_module_enable(void *buf, int size);
 extern int aw_send_afe_tx_module_enable(void *buf, int size);
 
-extern void aw_set_port_id(int tx_port_id, int rx_port_id);
+static void aw_set_port_id(int tx_port_id, int rx_port_id)
+{
+	/* no external port-id consumer in this tree */
+	(void)tx_port_id;
+	(void)rx_port_id;
+}
 
 static int aw_adm_param_enable(int port_id, int module_id, int param_id, int enable)
 {
