@@ -1314,6 +1314,11 @@ static int aw882xx_read_chipid(struct aw882xx *aw882xx)
 			aw882xx->chip_id = reg_value;
 			return 0;
 		}
+		case 0x2113: {
+			aw_dev_info(aw882xx->dev, "aw882xx 2113 detected (S7)");
+			aw882xx->chip_id = PID_1852_ID;
+			return 0;
+		}
 		default:
 			aw_dev_info(aw882xx->dev, "unsupported device revision (0x%x)", reg_value);
 			break;
