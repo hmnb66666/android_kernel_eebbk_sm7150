@@ -6899,7 +6899,7 @@ static struct snd_soc_dai_link msm_tasha_fe_dai_links[] = {
 
 #ifdef CONFIG_SND_SOC_AWINIC_AW882XX
 #define AW882XX_SPEAKER_NAME "aw882xx_smartpa.2-0034"
-#define AW882XX_RECEIVER_NAME "aw882xx_smartpa.2-0036"
+#define AW882XX_RECEIVER_NAME "aw882xx_smartpa.2-0035"
 struct snd_soc_dai_link_component awinic_codecs[] = {
 	{
 		.of_node = NULL,
@@ -6908,7 +6908,7 @@ struct snd_soc_dai_link_component awinic_codecs[] = {
 	},
 	{
 		.of_node = NULL,
-		.dai_name = "aw882xx-aif-2-36",
+		.dai_name = "aw882xx-aif-2-35",
 		.name = AW882XX_RECEIVER_NAME,
 	},
 };
@@ -8598,9 +8598,9 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 				 * AW882xx parts, not TFA98xx.  The aw882xx driver
 				 * probes both (dmesg: "[Awinic][2-0034]aw882xx
 				 * 1852 detected") and registers the DAIs
-				 * "aw882xx-aif-2-34" / "aw882xx-aif-2-36" with the
+				 * "aw882xx-aif-2-34" / "aw882xx-aif-2-35" with the
 				 * components "aw882xx_smartpa.2-0034" /
-				 * "aw882xx_smartpa.2-0036".
+				 * "aw882xx_smartpa.2-0035".
 				 *
 				 * The previous code forced the legacy single-codec
 				 * fields to "tfa98xx*" here.  That makes
