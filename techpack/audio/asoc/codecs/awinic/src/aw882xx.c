@@ -665,9 +665,62 @@ static void aw882xx_firmware_acf_loaded(const struct firmware *cont, void *conte
 	mutex_unlock(&aw882xx->lock);
 }
 
+static int aw882xx_load_local_firmware(struct aw882xx *aw882xx)
+{
+	char path[128];
+	struct file *fp;
+	loff_t fsize;
+	struct aw_container *aw_cfg;
+	ssize_t rd;
+	int ret;
+
+	snprintf(path, sizeof(path), "/data/awfw/%s", aw882xx->aw_pa->acf_name);
+	fp = filp_open(path, O_RDONLY, 0);
+	if (IS_ERR(fp)) {
+		aw_dev_err(aw882xx->dev, "local fw %s open failed (%ld)", path, PTR_ERR(fp));
+		return PTR_ERR(fp);
+	}
+	fsize = i_size_read(file_inode(fp));
+	if (fsize <= 0 || fsize > 65536) {
+		filp_close(fp, NULL);
+		return -EINVAL;
+	}
+	aw_cfg = kzalloc((size_t)fsize + sizeof(int), GFP_KERNEL);
+	if (!aw_cfg) { filp_close(fp, NULL); return -ENOMEM; }
+	rd = kernel_read(fp, 0, (char *)aw_cfg->data, (size_t)fsize);
+	filp_close(fp, NULL);
+	if (rd != (ssize_t)fsize) { kfree(aw_cfg); return -EIO; }
+	aw_cfg->len = (int)fsize;
+	ret = aw_dev_load_acf_check(aw_cfg);
+	if (ret) {
+		aw_dev_err(aw882xx->dev, "local fw %s check failed %d", path, ret);
+		kfree(aw_cfg);
+		return ret;
+	}
+	mutex_lock(&aw882xx->lock);
+	if (aw882xx->aw_cfg) { kfree(aw882xx->aw_cfg); aw882xx->aw_cfg = NULL; }
+	aw882xx->aw_cfg = aw_cfg;
+	ret = aw_device_init(aw882xx->aw_pa, aw_cfg);
+	if (ret < 0) {
+		aw_dev_err(aw882xx->dev, "local fw dev init failed %d", ret);
+		mutex_unlock(&aw882xx->lock);
+		return ret;
+	}
+	aw882xx_dynamic_create_controls(aw882xx);
+	aw882xx->fw_status = AW_DEV_FW_OK;
+	aw_dev_info(aw882xx->dev, "Load [%s] success from local path!", path);
+	mutex_unlock(&aw882xx->lock);
+	return 0;
+}
+
 static int aw882xx_request_firmware_file(struct aw882xx *aw882xx)
 {
+	int ret;
+
 	aw_dev_info(aw882xx->dev, "load [%s]", aw882xx->aw_pa->acf_name);
+	ret = aw882xx_load_local_firmware(aw882xx);
+	if (ret == 0)
+		return 0;
 	return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
 		aw882xx->aw_pa->acf_name,
 		aw882xx->dev, GFP_KERNEL,
