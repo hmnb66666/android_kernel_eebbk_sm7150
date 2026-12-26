@@ -56,24 +56,23 @@ UAPI_INC :=	-I$(AUDIO_ROOT)/include/$(UAPI_DIR)
 ############ COMMON ############
 COMMON_DIR :=	include
 COMMON_INC :=	-I$(AUDIO_ROOT)/$(COMMON_DIR)
-TFA_INC    :=   -I$(AUDIO_ROOT)/asoc/codecs/awinic/inc
 
 # for AW882XX Amplifer
 ifdef CONFIG_SND_SMARTPA_AW882XX
-	AW882XX_OBJS += src/aw_dsp.o
-	AW882XX_OBJS += src/aw882xx.o
-	AW882XX_OBJS += src/aw_init.o
-	AW882XX_OBJS += src/aw_calib.o
-	AW882XX_OBJS += src/aw_device.o
-	AW882XX_OBJS += src/aw_monitor.o
-	AW882XX_OBJS += src/aw_bin_parse.o
+	AW882XX_OBJS += aw882xx.o
+	AW882XX_OBJS += aw882xx_monitor.o
+	AW882XX_OBJS += aw882xx_init.o
+	AW882XX_OBJS += aw882xx_dsp.o
+	AW882XX_OBJS += aw882xx_device.o
+	AW882XX_OBJS += aw882xx_calib.o
+	AW882XX_OBJS += aw882xx_bin_parse.o
+	AW882XX_OBJS += aw882xx_spin.o
 endif
 
 LINUX_INC += -Iinclude/linux -Iinc
 
 INCS +=	$(COMMON_INC) \
 	$(UAPI_INC) \
-	$(TFA_INC) \
 	$(LINUX_INC)
 
 EXTRA_CFLAGS += $(INCS)
