@@ -687,7 +687,10 @@ static int aw882xx_load_local_firmware(struct aw882xx *aw882xx)
 	}
 	aw_cfg = kzalloc((size_t)fsize + sizeof(int), GFP_KERNEL);
 	if (!aw_cfg) { filp_close(fp, NULL); return -ENOMEM; }
-	rd = kernel_read(fp, 0, (char *)aw_cfg->data, (size_t)fsize);
+	{
+		loff_t pos = 0;
+		rd = kernel_read(fp, aw_cfg->data, (size_t)fsize, &pos);
+	}
 	filp_close(fp, NULL);
 	if (rd != (ssize_t)fsize) { kfree(aw_cfg); return -EIO; }
 	aw_cfg->len = (int)fsize;
