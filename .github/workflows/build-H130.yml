@@ -142,8 +142,8 @@ jobs:
         continue-on-error: true
         run: |
           python3 - <<'PY'
-          import os,subprocess
-          sym=os.path.expanduser('~/toolchains/clang-r416183b/bin/llvm-symbolizer')
+          import os,subprocess,re
+          od=os.path.expanduser('~/toolchains/clang-r416183b/bin/llvm-objdump')
           files=[]
           for dp,dn,fn in os.walk('out',followlinks=False):
               for f in fn:
@@ -154,13 +154,17 @@ jobs:
           for f in files:
               try:
                   if os.path.getsize(f)>300*1024*1024: continue
-                  r=subprocess.run([sym,'--obj='+f,'0x380','0x938','0x1fa8'],capture_output=True,text=True,timeout=30)
+                  r=subprocess.run([od,'-r',f],capture_output=True,text=True,timeout=30)
               except Exception:
                   continue
-              o=r.stdout
-              if 'compiler.h:183' in o:
-                  print('HIT',f); print(o[:1500]); hits+=1
-          print('done hits',hits)
+              sec=''
+              for line in r.stdout.splitlines():
+                  if 'RELOCATION RECORDS FOR' in line:
+                      sec=line; continue
+                  m=re.match(r'^([0-9a-f]{16})\s+(\S+)\s+(.*)$', line.strip())
+                  if m and int(m.group(1),16) in (0x380,0x938,0x1fa8) and 'LDST32' in m.group(2) and '.rela.text' in sec:
+                      print('CAND',f,'|',sec,'|',line.strip()[:160]); hits+=1
+          print('done cand',hits)
           PY
       - name: Check kernel output
         run: |
