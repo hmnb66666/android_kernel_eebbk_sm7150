@@ -8,7 +8,7 @@ K=drivers/kernelsu
 sed -i 's/access_ok(u64_to_user_ptr(cmd.result_code), sizeof(result))/ksu_access_ok(u64_to_user_ptr(cmd.result_code), sizeof(result))/' $K/extension/kpm/kpm.c
 
 # 2) sulog/event.c: strncpy_from_user_nofault() is 5.x+ -> fall back to strncpy_from_user()
-sed -i 's/strncpy_from_user_nofault(/strncpy_from_user(/' $K/sulog/event.c
+# (removed) event.c raw strncpy_from_user_nofault is handled via #define in kernel_compat.h below
 
 # 3) drop 5.x-only static_call header include
 sed -i '/#include <linux\/static_call.h>/d' $K/kernel_includes.h
