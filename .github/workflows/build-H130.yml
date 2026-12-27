@@ -142,20 +142,24 @@ jobs:
         continue-on-error: true
         run: |
           OBJDUMP="$HOME/toolchains/clang-r416183b/bin/llvm-objdump"
-          READELF="$HOME/toolchains/clang-r416183b/bin/llvm-readelf"
           OBJ=out/drivers/kernelsu/ksu_main.o
           if [ -f "$OBJ" ]; then
-            echo "=== decodedline compiler.h 183 ==="
-            "$OBJDUMP" --dwarf=decodedline "$OBJ" > /tmp/dl.txt 2>/tmp/dl.err || true
-            wc -l /tmp/dl.txt || true
-            grep -n 'compiler.h *183' /tmp/dl.txt | head -30 || true
-            echo "=== relocations at 380/938/1fa8 ==="
             "$OBJDUMP" -r "$OBJ" > /tmp/rel.txt 2>/dev/null || true
-            grep -nE '^0*(380|938|1fa8) ' /tmp/rel.txt | head -10 || true
-            echo "=== readelf reloc grep ==="
-            "$READELF" -r "$OBJ" 2>/dev/null | grep -E '(^| )(0*380|0*938|0*1fa8) ' | head -10 || true
-            echo "=== decodedline head ==="
-            head -8 /tmp/dl.txt || true
+            python3 - <<'PY'
+          import re
+          sec='?'
+          for l in open('/tmp/rel.txt'):
+              s=l.rstrip()
+              if 'RELOCATION RECORDS FOR' in s:
+                  sec=s; continue
+              m=re.match(r'^([0-9a-f]{16})\s+(\S+)\s+(.*)$', s.strip())
+              if m and int(m.group(1),16) in (0x380,0x938,0x1fa8):
+                  print('SEC', sec)
+                  print('   ', s.strip())
+          PY
+            echo "=== instructions at offsets ==="
+            "$OBJDUMP" -d "$OBJ" > /tmp/dis.txt 2>/dev/null || true
+            grep -nE '^\s+(380|938|1fa8):' /tmp/dis.txt | head -12 || true
           fi
       - name: Check kernel output
         run: |
