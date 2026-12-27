@@ -141,25 +141,38 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          OBJDUMP="$HOME/toolchains/clang-r416183b/bin/llvm-objdump"
-          OBJ=out/drivers/kernelsu/ksu_main.o
-          if [ -f "$OBJ" ]; then
-            "$OBJDUMP" -r "$OBJ" > /tmp/rel.txt 2>/dev/null || true
+          NM_BIN="$HOME/toolchains/clang-r416183b/bin/llvm-nm"
+          ls -la out/vmlinux.o out/.tmp_vmlinux* out/vmlinux 2>/dev/null | head -12 || true
+          F=""
+          for f in out/.tmp_vmlinux1 out/vmlinux out/vmlinux.o; do if [ -f "$f" ]; then F="$f"; break; fi; done
+          echo "picked=$F"
+          if [ -n "$F" ]; then
+            "$NM_BIN" -n "$F" > /tmp/nmv.txt 2>/dev/null || true
             python3 - <<'PY'
-          import re
-          sec='?'
-          for l in open('/tmp/rel.txt'):
-              s=l.rstrip()
-              if 'RELOCATION RECORDS FOR' in s:
-                  sec=s; continue
-              m=re.match(r'^([0-9a-f]{16})\s+(\S+)\s+(.*)$', s.strip())
-              if m and int(m.group(1),16) in (0x380,0x938,0x1fa8):
-                  print('SEC', sec)
-                  print('   ', s.strip())
+          import bisect
+          syms=[]
+          for l in open('/tmp/nmv.txt',errors='ignore'):
+              p=l.split()
+              if len(p)>=3:
+                  try: a=int(p[0],16)
+                  except: continue
+                  syms.append((a,p[2],p[1]))
+          syms.sort()
+          print('nsyms',len(syms),'first',syms[:3])
+          addrs=[s[0] for s in syms]
+          for tgt in (0xffffff800a810ccd, 0x2790ccd, 0x2810ccd):
+              pass
+          tgt=0xffffff800a810ccd
+          i=bisect.bisect_right(addrs,tgt)-1
+          if i<0:
+              print('below all; near 0x2790ccd:')
+              i=bisect.bisect_right(addrs,0x2790ccd)-1
+          print('target',hex(tgt),'-> symbol',hex(syms[i][0]),syms[i][1],syms[i][2])
+          for s in syms[i-2:i+8]: print('   ',hex(s[0]),s[1],s[2])
+          for nm in ('_text','_stext','_etext'):
+              for s in syms:
+                  if s[1]==nm: print(nm,hex(s[0]))
           PY
-            echo "=== instructions at offsets ==="
-            "$OBJDUMP" -d "$OBJ" > /tmp/dis.txt 2>/dev/null || true
-            grep -nE '^\s+(380|938|1fa8):' /tmp/dis.txt | head -12 || true
           fi
       - name: Check kernel output
         run: |
