@@ -141,19 +141,26 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          NM_BIN="$HOME/toolchains/clang-r416183b/bin/llvm-nm"
-          OBJDUMP="$HOME/toolchains/clang-r416183b/bin/llvm-objdump"
-          ls -la out/vmlinux.o out/vmlinux 2>/dev/null || true
-          if [ -f out/vmlinux.o ]; then
-            "$NM_BIN" -n out/vmlinux.o > /tmp/nm_o.txt 2>/dev/null || true
-            wc -l /tmp/nm_o.txt || true
-            echo "=== nm head 30 ==="
-            head -30 /tmp/nm_o.txt || true
-            echo "=== grep 380/938/1FA8 ==="
-            grep -E '^(0000000000000(380|938|1fa8)|.* (0*380|0*938|0*1fa8) )' /tmp/nm_o.txt | head -10 || true
-            echo "=== objdump 0x2c0..0x400 ==="
-            "$OBJDUMP" -d --start-address=0x2c0 --stop-address=0x3a0 out/vmlinux.o 2>/dev/null | head -45 || true
-          fi
+          ls -la out/drivers/kernelsu/ | head -30 || true
+          python3 - <<'PY'
+          import subprocess,re,glob,os
+          od=os.path.expanduser("~/toolchains/clang-r416183b/bin/llvm-objdump")
+          targets={0x380,0x938,0x1fa8}
+          files=glob.glob('out/drivers/kernelsu/*.o')+glob.glob('out/drivers/kernelsu/**/*.o',recursive=True)
+          print('objs',len(files))
+          for o in files:
+              r=subprocess.run([od,'-d',o],capture_output=True,text=True)
+              cur=None; found=[]
+              for line in r.stdout.splitlines():
+                  m=re.match(r'^([0-9a-f]+) <(.+)>:',line)
+                  if m: cur=m.group(2); continue
+                  m=re.match(r'^\s+([0-9a-f]+):',line)
+                  if m and int(m.group(1),16) in targets:
+                      found.append((hex(int(m.group(1),16)),cur,line.strip()))
+              if found:
+                  print('OBJ',o)
+                  for f in found: print(f)
+          PY
       - name: Check kernel output
         run: |
           if [ -f out/arch/arm64/boot/Image.gz ]; then
