@@ -72,3 +72,22 @@ if s2!=s:
 else:
     print('sepolicy READ_ONCE patch: no change')
 PY
+
+# 7) diagnostic: convert all remaining READ_ONCE/WRITE_ONCE in Nova to plain access (avoid LLD LDST32 alignment check)
+python3 - <<'PY'
+import re, os
+root='drivers/kernelsu'
+changed=[]
+for dp,_,fns in os.walk(root):
+    if '/include/uapi' in dp.replace('\\','/'): continue
+    for fn in fns:
+        if not fn.endswith(('.c','.h')): continue
+        p=os.path.join(dp,fn)
+        s=open(p,encoding='utf-8',errors='ignore').read(); o=s
+        s=s.replace('READ_ONCE(ksu_sulog_get_queue()->closed)','ksu_sulog_get_queue()->closed')
+        s=re.sub(r'\bREAD_ONCE\(([^()]+)\)', r'(\1)', s)
+        s=re.sub(r'\bWRITE_ONCE\(([^,]+),\s*(.+?)\);', r'\1 = \2;', s)
+        if s!=o:
+            open(p,'w',encoding='utf-8').write(s); changed.append(p)
+print('plain READ/WRITE patched:', len(changed), changed)
+PY
