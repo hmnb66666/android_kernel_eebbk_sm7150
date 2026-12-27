@@ -141,24 +141,25 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          READELF="$HOME/toolchains/clang-r416183b/bin/llvm-readelf"
           python3 - <<'PY'
-          import subprocess,glob,os,re
-          re_bin=os.path.expanduser('~/toolchains/clang-r416183b/bin/llvm-readelf')
-          offs=('0x380','0x938','0x1fa8','0x0000000000000380','0x0000000000000938','0x0000000000001fa8')
-          files=[f for f in glob.glob('out/**/*.o',recursive=True) if os.path.getsize(f)<200*1024*1024]
-          print('scanning',len(files),'objects')
+          import os,subprocess
+          sym=os.path.expanduser('~/toolchains/clang-r416183b/bin/llvm-symbolizer')
+          files=[]
+          for dp,dn,fn in os.walk('out',followlinks=False):
+              for f in fn:
+                  if f.endswith('.o'):
+                      files.append(os.path.join(dp,f))
+          print('objs',len(files))
           hits=0
           for f in files:
               try:
-                  r=subprocess.run([re_bin,'--debug-dump=decodedline',f],capture_output=True,text=True,timeout=60)
-                  out=r.stdout
+                  if os.path.getsize(f)>300*1024*1024: continue
+                  r=subprocess.run([sym,'--obj='+f,'0x380','0x938','0x1fa8'],capture_output=True,text=True,timeout=30)
               except Exception:
                   continue
-              if 'compiler.h' not in out: continue
-              for line in out.splitlines():
-                  if 'compiler.h' in line and any(o in line for o in offs):
-                      print('HIT',f,'|',line.strip()[:200]); hits+=1
+              o=r.stdout
+              if 'compiler.h:183' in o:
+                  print('HIT',f); print(o[:1500]); hits+=1
           print('done hits',hits)
           PY
       - name: Check kernel output
