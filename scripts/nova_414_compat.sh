@@ -58,3 +58,17 @@ if old in s:
 else:
     print('sepolicy extern not found or already patched')
 PY
+
+# 6) avoid LLD R_AARCH64_LDST32_ABS_LO12_NC alignment error: plain access for ksu_original_types_* in sepolicy.c
+python3 - <<'PY'
+import re
+p='drivers/kernelsu/selinux/sepolicy.c'
+s=open(p,encoding='utf-8').read()
+s2=re.sub(r'READ_ONCE\((ksu_original_types_\w+)\)', r'\1', s)
+s2=re.sub(r'WRITE_ONCE\((ksu_original_types_\w+),\s*([^)]+)\)', r'\1 = \2', s2)
+if s2!=s:
+    open(p,'w',encoding='utf-8').write(s2)
+    print('sepolicy READ_ONCE patch applied')
+else:
+    print('sepolicy READ_ONCE patch: no change')
+PY
