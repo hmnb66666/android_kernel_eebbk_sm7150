@@ -44,3 +44,17 @@ else:
     print('already patched')
 PY
 echo "nova_414_compat done"
+
+# 5) our SUSFS (v2.4.0-sm7150) lacks susfs_add_sus_avd_allowed_by_type() that newer SukiSU Nova expects -> stub it
+python3 - <<'PY'
+p='drivers/kernelsu/selinux/sepolicy.c'
+s=open(p,encoding='utf-8').read()
+old='extern int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u16 type, u32 orig_avd_allowed);'
+new='static inline int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u16 type, u32 orig_avd_allowed)\n{\n\t(void)s_type; (void)t_type; (void)type; (void)orig_avd_allowed;\n\treturn 0;\n}'
+if old in s:
+    s=s.replace(old,new)
+    open(p,'w',encoding='utf-8').write(s)
+    print('sepolicy sus_avd stub added')
+else:
+    print('sepolicy extern not found or already patched')
+PY
