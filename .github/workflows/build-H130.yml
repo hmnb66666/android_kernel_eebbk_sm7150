@@ -159,9 +159,9 @@ jobs:
           syms.sort()
           print('nsyms',len(syms),'first',[(hex(s[0]),s[1],s[2]) for s in syms[:5]])
           addrs=[s[0] for s in syms]
-          for tgt in (0x2790ccd, 0x2790cd0, 0x2790cc0):
+          for tgt in (0x2790ccd, 0x2810ccd, 0x290ccd, 0x1000000):
               i=bisect.bisect_right(addrs,tgt)-1
-              if i>=0: print('tgt',hex(tgt),'->',hex(syms[i][0]),syms[i][1],syms[i][2],'next',hex(syms[i+1][0]),syms[i+1][1])
+              if i>=0: print('tgt',hex(tgt),'->',hex(syms[i][0]),syms[i][1],syms[i][2])
           i=bisect.bisect_right(addrs,0x2790ccd)-1
           print('--- around ---')
           for s in syms[i-3:i+6]: print('   ',hex(s[0]),s[1],s[2])
