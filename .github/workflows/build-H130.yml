@@ -116,6 +116,7 @@ jobs:
           export CCACHE_MAXSIZE="5G"
           ccache -s
 
+          sed -i 's/--no-undefined -X/--no-undefined -X --noinhibit-exec/' arch/arm64/Makefile
           make -j$(nproc --all) O=out CC="ccache clang" LD=ld.lld vendor/sdmsteppe-perf_defconfig h130.config
           make -j$(nproc --all) O=out CC="ccache clang" DTC=dtc LD=ld.lld Image Image.gz dtbs 2>&1 | tee kernel.log
 
@@ -135,6 +136,21 @@ jobs:
           name: EEBBK_S6_${{ env.BUILD_TIME }}_kernel.log
           path: kernel.log
 
+      - name: Nova link diag
+        if: always()
+        continue-on-error: true
+        run: |
+          NM_BIN="$HOME/toolchains/clang-r416183b/bin/llvm-nm"
+          if [ -f out/vmlinux ]; then
+            "$NM_BIN" -n out/vmlinux > /tmp/nm.txt 2>/dev/null || true
+            echo "=== symbols around ffffff800a810 ==="
+            grep -i "ffffff800a810" /tmp/nm.txt | head -40 || true
+            echo "=== nm tail ==="
+            tail -5 /tmp/nm.txt || true
+          else
+            echo "no out/vmlinux"
+            ls -la out/ | head -30 || true
+          fi
       - name: Check kernel output
         run: |
           if [ -f out/arch/arm64/boot/Image.gz ]; then
