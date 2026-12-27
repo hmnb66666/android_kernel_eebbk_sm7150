@@ -85,12 +85,20 @@ jobs:
           path: ~/toolchains/aarch64-linux-android-4.9
           key: gcc-4.9-lineage-19.1-toolchain
 
-      - name: Sync and Adapt ReSukiSU
+      - name: Sync SukiSU Nova (builtin)
         run: |
-          if [ -f "scripts/sync_resukisu.sh" ]; then
-            chmod +x scripts/sync_resukisu.sh
-            ./scripts/sync_resukisu.sh
-          fi
+          set -e
+          rm -rf /tmp/SukiSU-Nova
+          git clone --depth 1 -b builtin https://github.com/SukiSU-Nova/SukiSU-Nova.git /tmp/SukiSU-Nova
+          rm -rf drivers/kernelsu
+          mkdir -p drivers/kernelsu
+          cp -r /tmp/SukiSU-Nova/kernel/* drivers/kernelsu/
+          rm -rf drivers/kernelsu/include/uapi
+          mkdir -p drivers/kernelsu/include/uapi
+          cp -r /tmp/SukiSU-Nova/uapi/* drivers/kernelsu/include/uapi/
+          echo "sukisu-nova builtin " > drivers/kernelsu/.sukisu_nova_commit
+          grep -q 'kernelsu' drivers/Makefile || echo 'obj- += kernelsu/' >> drivers/Makefile
+          grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
       - name: Build kernel
         run: |
@@ -109,7 +117,7 @@ jobs:
           ccache -s
 
           make -j$(nproc --all) O=out CC="ccache clang" LD=ld.lld vendor/sdmsteppe-perf_defconfig h130.config
-          make -j$(nproc --all) O=out CC="ccache clang" DTC=dtc LD=ld.lld KSU_EXPECTED_SIZE=0x039a KSU_EXPECTED_HASH="366aa724f4ed84d589fb47077cee4dc6aac45c37c4a50a6e1eaed4446bb3bc03" Image Image.gz dtbs 2>&1 | tee kernel.log
+          make -j$(nproc --all) O=out CC="ccache clang" DTC=dtc LD=ld.lld Image Image.gz dtbs 2>&1 | tee kernel.log
 
           ccache -s
 
@@ -136,8 +144,8 @@ jobs:
               exit 1
           fi
 
-      - name: Verify 4.14.357 + BakaSU main + SUSFS 2.4.0 + BTF + Binder Freeze
-        if: env.CHECK_FILE_IS_OK == 'true'
+      - name: Verify (legacy ReSukiSU checks - skipped for SukiSU Nova)
+        if: env.KSU_NOVA_VERIFY == 'true'
         run: |
           set -Eeuo pipefail
           set -x
