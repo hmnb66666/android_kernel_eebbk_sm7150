@@ -141,26 +141,22 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          ls -la out/drivers/kernelsu/ | head -30 || true
-          python3 - <<'PY'
-          import subprocess,re,glob,os
-          od=os.path.expanduser("~/toolchains/clang-r416183b/bin/llvm-objdump")
-          targets={0x380,0x938,0x1fa8}
-          files=glob.glob('out/drivers/kernelsu/*.o')+glob.glob('out/drivers/kernelsu/**/*.o',recursive=True)
-          print('objs',len(files))
-          for o in files:
-              r=subprocess.run([od,'-d',o],capture_output=True,text=True)
-              cur=None; found=[]
-              for line in r.stdout.splitlines():
-                  m=re.match(r'^([0-9a-f]+) <(.+)>:',line)
-                  if m: cur=m.group(2); continue
-                  m=re.match(r'^\s+([0-9a-f]+):',line)
-                  if m and int(m.group(1),16) in targets:
-                      found.append((hex(int(m.group(1),16)),cur,line.strip()))
-              if found:
-                  print('OBJ',o)
-                  for f in found: print(f)
-          PY
+          OBJDUMP="$HOME/toolchains/clang-r416183b/bin/llvm-objdump"
+          READELF="$HOME/toolchains/clang-r416183b/bin/llvm-readelf"
+          OBJ=out/drivers/kernelsu/ksu_main.o
+          if [ -f "$OBJ" ]; then
+            echo "=== decodedline compiler.h 183 ==="
+            "$OBJDUMP" --dwarf=decodedline "$OBJ" > /tmp/dl.txt 2>/tmp/dl.err || true
+            wc -l /tmp/dl.txt || true
+            grep -n 'compiler.h *183' /tmp/dl.txt | head -30 || true
+            echo "=== relocations at 380/938/1fa8 ==="
+            "$OBJDUMP" -r "$OBJ" > /tmp/rel.txt 2>/dev/null || true
+            grep -nE '^0*(380|938|1fa8) ' /tmp/rel.txt | head -10 || true
+            echo "=== readelf reloc grep ==="
+            "$READELF" -r "$OBJ" 2>/dev/null | grep -E '(^| )(0*380|0*938|0*1fa8) ' | head -10 || true
+            echo "=== decodedline head ==="
+            head -8 /tmp/dl.txt || true
+          fi
       - name: Check kernel output
         run: |
           if [ -f out/arch/arm64/boot/Image.gz ]; then
