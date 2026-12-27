@@ -117,6 +117,7 @@ jobs:
           ccache -s
 
           sed -i 's/--no-undefined -X/--no-undefined -X --noinhibit-exec/' arch/arm64/Makefile
+          sed -i 's/^trap on_exit EXIT/#trap on_exit EXIT/' scripts/link-vmlinux.sh
           make -j$(nproc --all) O=out CC="ccache clang" LD=ld.lld vendor/sdmsteppe-perf_defconfig h130.config
           make -j$(nproc --all) O=out CC="ccache clang" DTC=dtc LD=ld.lld Image Image.gz dtbs 2>&1 | tee kernel.log
 
