@@ -141,37 +141,26 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          NM_BIN="$HOME/toolchains/clang-r416183b/bin/llvm-nm"
-          F=""
-          for f in out/.tmp_vmlinux1 out/vmlinux out/vmlinux.o; do if [ -f "$f" ]; then F="$f"; break; fi; done
-          echo "picked=$F"
-          if [ -n "$F" ]; then
-            "$NM_BIN" -n "$F" > /tmp/nmv.txt 2>/dev/null || true
-            python3 - <<'PY'
-          import bisect
-          syms=[]
-          for l in open('/tmp/nmv.txt',errors='ignore'):
-              p=l.split()
-              if len(p)>=3:
-                  try: a=int(p[0],16)
-                  except: continue
-                  syms.append((a,p[2],p[1]))
-          syms.sort()
-          print('nsyms',len(syms),'first',[(hex(s[0]),s[1],s[2]) for s in syms[:5]])
-          addrs=[s[0] for s in syms]
-          for tgt in (0x2790ccd, 0x2810ccd, 0x290ccd, 0x1000000):
-              i=bisect.bisect_right(addrs,tgt)-1
-              if i>=0: print('tgt',hex(tgt),'->',hex(syms[i][0]),syms[i][1],syms[i][2])
-          i=bisect.bisect_right(addrs,0x2790ccd)-1
-          print('--- around ---')
-          for s in syms[i-3:i+6]: print('   ',hex(s[0]),s[1],s[2])
-          print('--- last 5 ---')
-          for s in syms[-5:]: print('   ',hex(s[0]),s[1],s[2])
-          print('--- text-ish anchors ---')
-          for s in syms:
-              if s[1] in ('_text','_stext','_etext','__start_rodata','__end_rodata','_sdata','_edata'): print('   ',hex(s[0]),s[1],s[2])
+          READELF="$HOME/toolchains/clang-r416183b/bin/llvm-readelf"
+          python3 - <<'PY'
+          import subprocess,glob,os,re
+          re_bin=os.path.expanduser('~/toolchains/clang-r416183b/bin/llvm-readelf')
+          offs=('0x380','0x938','0x1fa8','0x0000000000000380','0x0000000000000938','0x0000000000001fa8')
+          files=[f for f in glob.glob('out/**/*.o',recursive=True) if os.path.getsize(f)<200*1024*1024]
+          print('scanning',len(files),'objects')
+          hits=0
+          for f in files:
+              try:
+                  r=subprocess.run([re_bin,'--debug-dump=decodedline',f],capture_output=True,text=True,timeout=60)
+                  out=r.stdout
+              except Exception:
+                  continue
+              if 'compiler.h' not in out: continue
+              for line in out.splitlines():
+                  if 'compiler.h' in line and any(o in line for o in offs):
+                      print('HIT',f,'|',line.strip()[:200]); hits+=1
+          print('done hits',hits)
           PY
-          fi
       - name: Check kernel output
         run: |
           if [ -f out/arch/arm64/boot/Image.gz ]; then
